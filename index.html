@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SJF CPU Scheduling</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Segoe UI", sans-serif;
+}
+
+body {
+  min-height: 100vh;
+  background: url("https://tse2.mm.bing.net/th/id/OIP.OCpYmz8qmn1T8Zq3YJ6dNgHaFS?pid=Api&P=0&h=220") no-repeat center center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+.container {
+  max-width: 1100px;
+  margin: 40px auto;
+  padding: 30px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 4px solid #355169;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 30px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 2px 2px 6px rgba(0,0,0,0.6);
+}
+
+.input-section {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 25px;
+}
+
+input {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 2px solid #355169;
+  width: 180px;
+  font-weight: 500;
+  background: rgba(255,255,255,0.95);
+  font-size: 14px;
+}
+
+button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  background: #355169;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+button:hover {
+  background: #2a3f52;
+  transform: translateY(-2px);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #4A6A86;
+}
+
+th, td {
+  padding: 14px;
+  text-align: center;
+  color: white;
+  border-bottom: 1px solid rgba(255,255,255,0.2);
+}
+
+th {
+  background: #355169;
+  font-weight: 600;
+}
+
+.gantt-container {
+  margin-top: 40px;
+  text-align: center;
+  color: white;
+}
+
+.gantt-title {
+  display: inline-block;
+  padding: 8px 20px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 2px 2px 6px rgba(0,0,0,0.6);
+}
+
+.gantt-chart {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-top: 25px;
+  min-height: 150px;
+}
+
+.gantt-wrapper {
+  text-align: center;
+  margin: 8px;
+}
+
+.gantt-block {
+  min-width: 80px;
+  padding: 20px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #355169, #4A6A86);
+  font-weight: bold;
+  color: white;
+  opacity: 0;
+  transform: translateY(40px);
+  animation: rise 0.6s ease forwards;
+  border: 2px solid #ffffff;
+}
+
+.time-label {
+  margin-top: 6px;
+  font-size: 13px;
+  color: white;
+  text-shadow: 1px 1px 4px black;
+}
+
+.end-time {
+  font-weight: bold;
+  margin-left: 10px;
+  color: #ffffff;
+  text-shadow: 1px 1px 4px black;
+}
+
+@keyframes rise {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.log {
+  margin-top: 30px;
+  background: #4A6A86;
+  padding: 18px;
+  border-radius: 12px;
+  color: white;
+  font-weight: 500;
+  border: 2px solid #ffffff;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1>SJF CPU Scheduling</h1>
+
+  <div class="input-section">
+    <input type="text" id="pid" placeholder="Process ID (P1)">
+    <input type="number" id="arrival" placeholder="Arrival Time">
+    <input type="number" id="burst" placeholder="Burst Time">
+    <button onclick="addProcess()">Add Process</button>
+    <button onclick="simulate()">Simulate</button>
+    <button onclick="resetAll()">Reset</button>
+  </div>
+
+  <table id="processTable">
+    <thead>
+      <tr>
+        <th>Process ID</th>
+        <th>Arrival Time</th>
+        <th>Burst Time</th>
+        <th>Completion Time</th>
+        <th>Waiting Time</th>
+        <th>Turnaround Time</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="gantt-container">
+    <h2 class="gantt-title">Gantt Chart</h2>
+    <div class="gantt-chart" id="ganttChart"></div>
+  </div>
+
+  <div class="log">
+    Dynamic Shortest Job Selection:
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+let processes = [];
+
+function addProcess() {
+  const pid = document.getElementById("pid").value.trim();
+  const arrival = parseInt(document.getElementById("arrival").value);
+  const burst = parseInt(document.getElementById("burst").value);
+
+  if (!pid || isNaN(arrival) || isNaN(burst)) {
+    alert("Enter valid inputs");
+    return;
+  }
+
+  processes.push({ pid, arrival, burst, completion: 0, waiting: 0, turnaround: 0 });
+  renderTable();
+
+  document.getElementById("pid").value = "";
+  document.getElementById("arrival").value = "";
+  document.getElementById("burst").value = "";
+}
+
+function renderTable() {
+  const tbody = document.querySelector("#processTable tbody");
+  tbody.innerHTML = "";
+
+  processes.forEach(p => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${p.pid}</td>
+        <td>${p.arrival}</td>
+        <td>${p.burst}</td>
+        <td>${p.completion || "-"}</td>
+        <td>${p.waiting ?? "-"}</td>
+        <td>${p.turnaround || "-"}</td>
+      </tr>`;
+  });
+}
+
+async function simulate() {
+  document.getElementById("ganttChart").innerHTML = "";
+  let time = 0, completed = 0;
+  const n = processes.length;
+  let visited = new Array(n).fill(false);
+  let logText = "";
+
+  while (completed < n) {
+    let idx = -1;
+    let minBurst = Infinity;
+
+    for (let i = 0; i < n; i++) {
+      if (!visited[i] && processes[i].arrival <= time && processes[i].burst < minBurst) {
+        minBurst = processes[i].burst;
+        idx = i;
+      }
+    }
+
+    if (idx === -1) {
+      time++;
+      continue;
+    }
+
+    const p = processes[idx];
+    logText += `At time ${time}, CPU selects shortest job: ${p.pid}<br>`;
+    p.waiting = Math.max(0, time - p.arrival);
+
+    await animateBlock(p.pid, time);
+
+    time += p.burst;
+    p.completion = time;
+    p.turnaround = p.completion - p.arrival;
+
+    visited[idx] = true;
+    completed++;
+  }
+
+  const endLabel = document.createElement("div");
+  endLabel.className = "end-time";
+  endLabel.textContent = "End: " + time;
+  document.getElementById("ganttChart").appendChild(endLabel);
+
+  document.getElementById("log").innerHTML = logText;
+  renderTable();
+}
+
+function animateBlock(pid, startTime) {
+  return new Promise(resolve => {
+    const chart = document.getElementById("ganttChart");
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "gantt-wrapper";
+
+    const block = document.createElement("div");
+    block.className = "gantt-block";
+    block.textContent = pid;
+
+    const timeLabel = document.createElement("div");
+    timeLabel.className = "time-label";
+    timeLabel.textContent = "Start: " + startTime;
+
+    wrapper.appendChild(block);
+    wrapper.appendChild(timeLabel);
+    chart.appendChild(wrapper);
+
+    setTimeout(resolve, 900);
+  });
+}
+
+function resetAll() {
+  processes = [];
+  document.querySelector("#processTable tbody").innerHTML = "";
+  document.getElementById("ganttChart").innerHTML = "";
+  document.getElementById("log").innerHTML = "";
+}
+</script>
+</body>
+</html>
